@@ -1,12 +1,13 @@
 // Makes the app open offline. Files are served from the cache at once and refreshed in the background,
 // so a new version shows up the next time the app is opened. Photos and progress are not kept here.
-const CACHE = 'jigsaw-v1';
+const CACHE = 'jigsaw-v2';
 const FILES = [
   './',
   'style.css',
   'js/store.js',
   'js/cut.js',
   'js/table.js',
+  'js/front.js',
   'js/app.js',
   'manifest.webmanifest',
   'fonts/gabarito-latin.woff2',

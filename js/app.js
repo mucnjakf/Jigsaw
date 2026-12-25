@@ -787,7 +787,10 @@ const bring = async (files) => {
     navigator.storage?.persist?.();
   } catch {}
   if (one && files.length === 1) await openPuzzle(one.id);
-  else await stock();
+  else {
+    await stock();
+    if (one && !cur) toShelf();
+  }
   if (failed)
     say(
       failed === files.length
@@ -801,7 +804,6 @@ $('new').onclick = () => {
   unlock();
   $('file').click();
 };
-$('art').onclick = () => $('file').click();
 $('file').onchange = (e) => {
   const f = [...e.target.files];
   e.target.value = '';
@@ -810,10 +812,10 @@ $('file').onchange = (e) => {
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => {
   e.preventDefault();
-  if (!$('shelf').hidden) bring(e.dataTransfer.files);
+  if (!cur) bring(e.dataTransfer.files);
 });
 addEventListener('paste', (e) => {
-  if (!$('shelf').hidden && e.clipboardData?.files.length) bring(e.clipboardData.files);
+  if (!cur && e.clipboardData?.files.length) bring(e.clipboardData.files);
 });
 
 /* ---------- puzzles that come with the app ----------
@@ -846,6 +848,10 @@ const unpack = async () => {
     } catch {} // tried again next time
     coming.delete(f);
     const li = [...$('boxes').children].find((l) => l.dataset.file === f);
+    if (p) {
+      puzzles.push(p);
+      if (!$('front').hidden) front.add(p);
+    }
     if (!li) continue;
     if (p) {
       const box = boxFor({ ...p, s: lastSlot(p.id) });
@@ -899,17 +905,14 @@ const stock = async () => {
       .sort((a, b) => (b.s?.l || b.added) - (a.s?.l || a.added)),
     old = urls;
   urls = [];
-  const bare = !all.length && !coming.size;
-  show('empty', bare);
-  $('shelf').classList.toggle('bare', bare);
-  $('new').lastElementChild.textContent = !bare ? 'New puzzle' : 'Choose a photo';
   const going = all.findIndex((p) => p.s && !p.s.d && p.s.h.length);
   if (going > 0) all.unshift(...all.splice(going, 1));
   const boxes = all.map((p, i) => boxFor(p, i === 0 && going >= 0));
   boxes.splice(going >= 0 ? 1 : 0, 0, ...[...coming].map(blankFor));
+  boxes.forEach((b, i) => b.style.setProperty('--i', min(i, 8)));
   $('boxes').replaceChildren(...boxes);
+  greet(all, going >= 0 ? all[0] : null);
   setTimeout(() => old.forEach((u) => URL.revokeObjectURL(u)), 1000);
-  if (bare) drawArt();
   offerInstall();
 };
 $('optsize').onclick = async () => {
@@ -934,6 +937,7 @@ $('optdel').onclick = async () => {
             .filter((k) => k === 'jig-' + p.id || k.startsWith(`jig-${p.id}-`))
             .forEach((k) => disk.del(k));
           await stock();
+          if (!puzzles.length && !coming.size) $('tofront').click(); // nothing left to look at here
         },
         'go bad',
       ],
@@ -942,84 +946,104 @@ $('optdel').onclick = async () => {
   );
 };
 
-// The empty shelf: four big pieces, the last one dropping into place.
-let artOn = 0;
-const drawArt = () => {
-  const c = $('art'),
-    run = ++artOn,
-    t0 = clock() + 350,
-    looks = ['#2a3fd0', '#ffffff', '#17204d', '#ee8fa1'];
-  const f = () => {
-    if (run !== artOn || $('empty').hidden || $('shelf').hidden) return;
-    const b = c.getBoundingClientRect(),
-      d = min(devicePixelRatio || 1, 2),
-      w = b.width,
-      h = b.height,
-      z = min(w * 0.36, h * 0.37, 230),
-      g = c.getContext('2d');
-    if (!w) return;
-    if (c.width !== round(w * d)) c.width = round(w * d);
-    if (c.height !== round(h * d)) c.height = round(h * d);
-    const ps = outlines(2, 2, 21, z, z),
-      u = calm ? 1 : clamp((clock() - t0) / 800, 0, 1),
-      e = u < 1 ? back(u) : 1;
-    g.setTransform(d, 0, 0, d, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.translate(w / 2 - z, h / 2 - z + sT / 2 + 10);
-    for (const i of [0, 1, 2, 3]) {
-      g.save();
-      g.translate((i % 2) * z, floor(i / 2) * z);
-      if (i === 3) {
-        g.translate(z * 0.5 + (1 - e) * z * 0.5, z * 0.5 + (1 - e) * z * 0.42);
-        g.rotate((1 - e) * 0.42);
-        g.translate(-z * 0.5, -z * 0.5);
-      }
-      g.save();
-      g.translate(0, i === 3 ? 6 + 16 * (1 - e) : 6);
-      g.fillStyle = '#a9505f40';
-      g.fill(ps[i]);
-      g.restore();
-      g.fillStyle = looks[i];
-      g.fill(ps[i]);
-      g.save();
-      g.clip(ps[i]);
-      g.lineWidth = 3;
-      g.strokeStyle = i === 1 ? '#17204d12' : '#ffffff30';
-      g.translate(1, 1.5);
-      g.stroke(ps[i]);
-      g.restore();
-      if (i === 3) {
-        g.strokeStyle = '#fff';
-        g.lineWidth = z * 0.055;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(z * 0.5, z * 0.34);
-        g.lineTo(z * 0.5, z * 0.66);
-        g.moveTo(z * 0.34, z * 0.5);
-        g.lineTo(z * 0.66, z * 0.5);
-        g.stroke();
-      }
-      g.restore();
-    }
-    if (u < 1) requestAnimationFrame(f);
-  };
-  requestAnimationFrame(f);
-};
-
-/* ---------- moving between the shelf and a puzzle ----------
-   An open puzzle has its id in the address, so the phone's back button returns to the shelf and a reload stays put. */
+/* ---------- moving between the front page, the shelf and a puzzle ----------
+   The address says where we are: nothing for the front page, #puzzles for the shelf, #id for a puzzle. So the phone's
+   back button always goes one step out, and a reload stays put. */
+const SHELF = 'puzzles';
+const where = () => location.hash.slice(1);
 const tint = () => {
-  document.querySelector('meta[name=theme-color]').content =
-    $('shelf').hidden || $('shelf').classList.contains('off') ? theme.felt : '#f6d3d8';
+  const on = (id) => !$(id).hidden && !$(id).classList.contains('off');
+  document.querySelector('meta[name=theme-color]').content = on('front')
+    ? front.top
+    : on('shelf')
+      ? '#fbe4e7'
+      : theme.felt;
 };
-const go = (id, replace) => {
+const go = (to, replace) => {
   try {
     history[replace ? 'replaceState' : 'pushState'](
-      id ? { p: id } : null,
+      to ? { at: to } : null,
       '',
-      id ? '#' + id : location.pathname + location.search,
+      to ? '#' + to : location.pathname + location.search,
     );
   } catch {}
+};
+// Brings up the front page or the shelf. The new page fades in over whatever was there.
+let pageT = 0;
+const page = (id, atOnce) => {
+  const s = $(id),
+    other = $(id === 'front' ? 'shelf' : 'front'),
+    late = !other.hidden;
+  s.style.zIndex = 13;
+  other.style.zIndex = 12;
+  show(id, true);
+  if (!atOnce) {
+    s.classList.add('off');
+    void s.offsetWidth;
+  }
+  s.classList.remove('off');
+  show('add', id === 'shelf');
+  if (id === 'shelf') {
+    s.scrollTop = 0;
+    $('boxes').classList.toggle('deal', late);
+  } else front.wake(puzzles);
+  clearTimeout(pageT);
+  pageT = setTimeout(
+    () => {
+      if (!s.hidden && !s.classList.contains('off')) show(other.id, false);
+    },
+    calm ? 0 : 320,
+  );
+  tint();
+};
+const toShelf = () => {
+  if (where() !== SHELF) go(SHELF);
+  page('shelf');
+};
+$('toshelf').onclick = () => {
+  tap();
+  toShelf();
+};
+$('tofront').onclick = () => {
+  tap();
+  if (history.state?.at === SHELF) history.back();
+  else {
+    go(null, true);
+    page('front');
+  }
+};
+$('onward').onclick = () => {
+  tap();
+  if (current) openPuzzle(current.id);
+  else if (puzzles.length || coming.size) toShelf();
+  else $('file').click();
+};
+$('fresh').onclick = () => {
+  tap();
+  $('file').click();
+};
+// What the front page says and offers.
+let puzzles = [],
+  current = null,
+  onUrl = '';
+const greet = (all, going) => {
+  const some = all.length + coming.size;
+  puzzles = all;
+  current = going;
+  URL.revokeObjectURL(onUrl);
+  onUrl = going ? URL.createObjectURL(going.thumb) : '';
+  show('onpic', going);
+  if (going) $('onpic').src = onUrl;
+  $('ont').textContent = going ? 'Carry on' : some ? 'Choose a puzzle' : 'Choose a photo';
+  $('onn').textContent = going ? `${going.s.h.length} of ${going.s.c * going.s.r}` : '';
+  show('wayp', !going);
+  $('wayp').textContent = some
+    ? some === 1
+      ? 'One puzzle is waiting on the shelf.'
+      : `${some} puzzles are waiting on the shelf.`
+    : 'Turn any photo into a puzzle, from 24 to 2000 pieces.';
+  show('toshelf', going);
+  show('fresh', some);
 };
 let moving = false;
 const openPuzzle = async (id, li, choose, fromHistory) => {
@@ -1038,7 +1062,10 @@ const openPuzzle = async (id, li, choose, fromHistory) => {
     }
     pic = await load(p.photo);
     cur = p;
-    if (!fromHistory) go(id);
+    if (!fromHistory) {
+      if (!where()) go(SHELF); // so that back leads to the shelf
+      go(id);
+    }
     measure();
     const s = lastSlot(id);
     if (s && !choose) resume(s);
@@ -1047,7 +1074,7 @@ const openPuzzle = async (id, li, choose, fromHistory) => {
       chooser(!s);
     }
     const from = img?.getBoundingClientRect();
-    $('shelf').classList.add('off');
+    for (const s of ['shelf', 'front']) $(s).classList.add('off');
     show('add', false);
     tint();
     if (from && !calm) {
@@ -1073,7 +1100,7 @@ const openPuzzle = async (id, li, choose, fromHistory) => {
     }
     setTimeout(
       () => {
-        if (cur) show('shelf', false);
+        if (cur) for (const s of ['shelf', 'front']) show(s, false);
         moving = false;
       },
       calm ? 0 : 300,
@@ -1084,7 +1111,7 @@ const openPuzzle = async (id, li, choose, fromHistory) => {
     say('That puzzle can’t be opened.');
   }
 };
-const leave = async () => {
+const leave = async (to) => {
   if (!cur) return;
   if (deal) {
     deal = null;
@@ -1111,14 +1138,7 @@ const leave = async () => {
   closePip();
   hush();
   await stock();
-  const s = $('shelf');
-  show('shelf', true);
-  s.classList.add('off');
-  void s.offsetWidth;
-  s.classList.remove('off');
-  show('add', true);
-  tint();
-  if (!$('empty').hidden) drawArt();
+  page(to);
   setTimeout(() => {
     if (cur) return;
     for (const i of ['sizes', 'end', 'deck', 'none']) show(i, false);
@@ -1134,15 +1154,21 @@ const leave = async () => {
 };
 const goBack = () => {
   tap();
-  if (history.state?.p) history.back();
-  else leave();
+  if (history.state?.at) history.back();
+  else {
+    go(SHELF, true);
+    leave('shelf');
+  }
 };
 $('home').onclick = goBack;
 $('done').onclick = goBack;
-addEventListener('popstate', () => {
-  const id = location.hash.slice(1);
-  if (!id) leave();
-  else if (cur?.id !== id) openPuzzle(id, null, false, true);
+addEventListener('popstate', async () => {
+  const at = where(),
+    to = !at ? 'front' : at === SHELF ? 'shelf' : '';
+  if (!to) {
+    if (cur?.id !== at) openPuzzle(at, null, false, true);
+  } else if (cur) await leave(to);
+  else page(to);
 });
 
 /* ---------- installing ---------- */
@@ -1183,27 +1209,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
 (async () => {
   measure();
   dress();
-  const id = location.hash.slice(1);
-  const fresh = !disk.get('jig-had'),
+  const at = where(),
+    kept = !!at && history.state?.at === at, // a reload, as opposed to a link
     looked = findNew();
-  if (id && (await store.get(id))) {
-    go(null, true);
-    await openPuzzle(id);
-    if (cur) {
-      await looked;
-      unpack();
-      return;
+  if (at && !kept) go(null, true);
+  if (at && at !== SHELF && (await store.get(at))) await openPuzzle(at, null, false, kept);
+  if (!cur) {
+    // the first time, wait a moment for the list of puzzles that come with the app
+    if (!disk.get('jig-had')) await Promise.race([looked, new Promise((ok) => setTimeout(ok, 3000))]);
+    const known = coming.size;
+    await stock();
+    if (at === SHELF && (puzzles.length || known)) {
+      if (!kept) go(SHELF);
+      page('shelf', true);
+    } else {
+      if (at) go(null, true);
+      page('front', true);
     }
+    await looked;
+    if (coming.size > known && !cur) await stock();
   }
-  if (id) go(null, true);
-  show('shelf', true);
-  show('add', true);
-  // the first time, wait a moment for the list, so the shelf doesn't start out looking empty
-  if (fresh) await Promise.race([looked, new Promise((ok) => setTimeout(ok, 3000))]);
-  const known = coming.size;
-  await stock();
-  tint();
   await looked;
-  if (coming.size > known && !cur) await stock();
   unpack();
 })();

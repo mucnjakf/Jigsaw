@@ -1562,7 +1562,7 @@ addEventListener('resize', () => {
     $('deck').dataset.y = '';
   }
   if (!$('pip').hidden) placePip();
-  if (!$('empty').hidden) drawArt();
+  front.size?.(); // not there yet while the page is loading
   paint();
 });
 
