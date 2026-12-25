@@ -337,6 +337,7 @@ const front = (() => {
     if (!hello) {
       hello = true;
       $('front').classList.add('hello');
+      setTimeout(() => $('front').classList.remove('hello'), 1800); // or it would play again on every return
       if (!calm) {
         const order = shuffle([...wall.on]).sort((a, b) => (a === loose) - (b === loose));
         order.forEach((i, k) => {
