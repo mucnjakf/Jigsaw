@@ -55,7 +55,7 @@ const total = (n) => {
 };
 
 // Outlines of every piece, each in its own coordinates. The same seed always gives the same cut.
-const outlines = (cols, rows, seed, pw, ph) => {
+const outlines = (cols, rows, seed, pw, ph, pen = () => new Path2D()) => {
   const r = rng(seed),
     j = () => (r() - 0.5) * 0.08,
     t = 0.1;
@@ -97,7 +97,7 @@ const outlines = (cols, rows, seed, pw, ph) => {
   return Array.from({ length: cols * rows }, (_, i) => {
     const c = i % cols,
       y = floor(i / cols),
-      p = new Path2D();
+      p = pen();
     p.moveTo(0, 0);
     side(p, Hz[y][c], (l, w) => [l * pw, w * ph]);
     side(p, Vt[y][c + 1], (l, w) => [pw + w * pw, l * ph]);

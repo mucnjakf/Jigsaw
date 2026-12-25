@@ -848,10 +848,7 @@ const unpack = async () => {
     } catch {} // tried again next time
     coming.delete(f);
     const li = [...$('boxes').children].find((l) => l.dataset.file === f);
-    if (p) {
-      puzzles.push(p);
-      if (!$('front').hidden) front.add(p);
-    }
+    if (p) puzzles.push(p);
     if (!li) continue;
     if (p) {
       const box = boxFor({ ...p, s: lastSlot(p.id) });
@@ -986,7 +983,7 @@ const page = (id, atOnce) => {
   if (id === 'shelf') {
     s.scrollTop = 0;
     $('boxes').classList.toggle('deal', late);
-  } else front.wake(puzzles);
+  } else front.wake();
   clearTimeout(pageT);
   pageT = setTimeout(
     () => {
@@ -1024,16 +1021,13 @@ $('fresh').onclick = () => {
 };
 // What the front page says and offers.
 let puzzles = [],
-  current = null,
-  onUrl = '';
+  current = null;
 const greet = (all, going) => {
   const some = all.length + coming.size;
   puzzles = all;
   current = going;
-  URL.revokeObjectURL(onUrl);
-  onUrl = going ? URL.createObjectURL(going.thumb) : '';
-  show('onpic', going);
-  if (going) $('onpic').src = onUrl;
+  show('onring', going); // how far along it is, and no picture: that stays a surprise until it is opened
+  if (going) $('onarc').style.strokeDashoffset = 100 - (100 * going.s.h.length) / (going.s.c * going.s.r);
   $('ont').textContent = going ? 'Carry on' : some ? 'Choose a puzzle' : 'Choose a photo';
   $('onn').textContent = going ? `${going.s.h.length} of ${going.s.c * going.s.r}` : '';
   show('wayp', !going);

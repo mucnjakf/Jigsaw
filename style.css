@@ -221,6 +221,10 @@ dialog:focus {
 #way button {
   pointer-events: auto;
 }
+/* a browser that can't draw the wall */
+.plain #way {
+  bottom: 20%;
+}
 #way h1 {
   font-size: clamp(58px, 18.5vw, 92px);
   line-height: 0.95;
@@ -248,18 +252,31 @@ dialog:focus {
 #onward b {
   font-weight: 600;
 }
-#onpic {
+#onring svg {
+  display: block;
   width: 48px;
   height: 48px;
-  border-radius: 24px;
-  object-fit: cover;
-  background: #fff;
+  fill: none;
+  stroke-width: 4;
 }
-#onpic:not([hidden]) ~ b {
+#onring circle {
+  stroke: #ffffff3d;
+}
+#onring #onarc {
+  stroke: #ffc2cd;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+#onring path {
+  fill: #ffc2cd;
+}
+#onring:not([hidden]) ~ b {
   flex: 1;
   text-align: left;
 }
-#onward:has(#onpic:not([hidden])) {
+#onward:has(#onring:not([hidden])) {
   padding-left: 8px;
 }
 #onn {
